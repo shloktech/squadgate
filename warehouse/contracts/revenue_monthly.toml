@@ -1,0 +1,25 @@
+product = "revenue_monthly"
+owner = "finance"
+meaning = "Net revenue and order count per month and customer nation."
+decisions = [
+  "A sale belongs to the month the order was placed, not the month it shipped.",
+  "A sale belongs to the customer's nation, not the supplier's.",
+  "Net revenue is before tax and includes returned lines.",
+]
+grain = ["order_month", "nation"]
+reference = """
+select cast(date_trunc('month', o_orderdate) as date) as order_month, n_name as nation,
+  count(distinct o_orderkey) as order_count,
+  sum(l_extendedprice * (1 - l_discount)) as net_revenue
+from raw.lineitem
+join raw.orders on o_orderkey = l_orderkey
+join raw.customer on c_custkey = o_custkey
+join raw.nation on n_nationkey = c_nationkey
+group by all
+"""
+
+[columns]
+order_month = "DATE"
+nation = "VARCHAR"
+order_count = "BIGINT"
+net_revenue = "DECIMAL(38,4)"

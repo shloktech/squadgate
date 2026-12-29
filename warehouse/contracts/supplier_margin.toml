@@ -1,0 +1,26 @@
+product = "supplier_margin"
+owner = "supply"
+meaning = "Net revenue, cost of goods and margin per supplier."
+decisions = [
+  "Every supplier has a row, even with nothing shipped.",
+  "Cost is quantity times the unit cost quoted by the supplier who shipped the line.",
+  "Net revenue is before tax and includes returned lines; the cost of returned lines is counted too.",
+]
+grain = ["supplier_key"]
+reference = """
+with shipped as (
+  select l_suppkey, count(*) as n, sum(l_extendedprice * (1 - l_discount)) as revenue, sum(l_quantity * ps_supplycost) as cost
+  from raw.lineitem join raw.partsupp on ps_partkey = l_partkey and ps_suppkey = l_suppkey group by l_suppkey)
+select s_suppkey as supplier_key, (select n_name from raw.nation where n_nationkey = s_nationkey) as nation,
+  coalesce(n, 0) as line_count, coalesce(revenue, 0) as net_revenue, coalesce(cost, 0) as supply_cost,
+  coalesce(revenue, 0) - coalesce(cost, 0) as margin
+from raw.supplier left join shipped on l_suppkey = s_suppkey
+"""
+
+[columns]
+supplier_key = "BIGINT"
+nation = "VARCHAR"
+line_count = "BIGINT"
+net_revenue = "DECIMAL(38,4)"
+supply_cost = "DECIMAL(38,4)"
+margin = "DECIMAL(38,4)"

@@ -1,0 +1,8 @@
+first = "1_join_on_part_only.sql"
+[draft."1_join_on_part_only.sql"]
+mistake = "join misses part of the key"
+fix = { grain = "2_dedupe_to_cheapest.sql" }
+otherwise = "3_final.sql"
+[draft."2_dedupe_to_cheapest.sql"]
+mistake = "duplicates hidden instead of fixing the join"
+otherwise = "3_final.sql"

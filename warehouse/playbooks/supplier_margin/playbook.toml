@@ -1,0 +1,4 @@
+first = "1_gross_revenue.sql"
+[draft."1_gross_revenue.sql"]
+mistake = "gross amount used as net"
+otherwise = "2_final.sql"

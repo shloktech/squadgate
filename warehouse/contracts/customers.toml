@@ -1,0 +1,20 @@
+product = "customers"
+owner = "core"
+meaning = "Shared dimension: one row per customer with nation and region spelled out."
+decisions = ["Every customer is listed, including those who never ordered."]
+grain = ["customer_key"]
+reference = """
+select c_custkey as customer_key, c_name as customer_name, c_mktsegment as market_segment,
+  (select n_name from raw.nation where n_nationkey = c_nationkey) as nation,
+  (select r_name from raw.region where r_regionkey = (select n_regionkey from raw.nation where n_nationkey = c_nationkey)) as region,
+  c_acctbal as account_balance
+from raw.customer
+"""
+
+[columns]
+customer_key = "BIGINT"
+customer_name = "VARCHAR"
+market_segment = "VARCHAR"
+nation = "VARCHAR"
+region = "VARCHAR"
+account_balance = "DECIMAL(15,2)"

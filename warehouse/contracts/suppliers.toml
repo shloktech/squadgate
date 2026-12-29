@@ -1,0 +1,19 @@
+product = "suppliers"
+owner = "core"
+meaning = "Shared dimension: one row per supplier with nation and region spelled out."
+decisions = ["Every supplier is listed, including those who never shipped anything."]
+grain = ["supplier_key"]
+reference = """
+select s_suppkey as supplier_key, s_name as supplier_name,
+  (select n_name from raw.nation where n_nationkey = s_nationkey) as nation,
+  (select r_name from raw.region where r_regionkey = (select n_regionkey from raw.nation where n_nationkey = s_nationkey)) as region,
+  s_acctbal as account_balance
+from raw.supplier
+"""
+
+[columns]
+supplier_key = "BIGINT"
+supplier_name = "VARCHAR"
+nation = "VARCHAR"
+region = "VARCHAR"
+account_balance = "DECIMAL(15,2)"

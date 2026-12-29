@@ -1,0 +1,11 @@
+product = "raw.region"
+owner = "ingest"
+kind = "source"
+meaning = "Regions, as delivered by the source system."
+grain = ["r_regionkey"]
+nullable = ["r_comment"]
+
+[columns]
+r_regionkey = "INTEGER"
+r_name = "VARCHAR"
+r_comment = "VARCHAR"

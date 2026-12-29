@@ -1,0 +1,41 @@
+product = "nation_scorecard"
+owner = "growth"
+meaning = "One line per nation: customers, active customers, net revenue and the best month."
+decisions = [
+  "An active customer has placed at least one order.",
+  "Every nation has a row, even with no customers.",
+  "Net revenue is before tax and includes returned lines.",
+]
+grain = ["nation"]
+nullable = ["best_month"]
+reference = """
+with sale as (
+  select c_nationkey, date_trunc('month', o_orderdate) as m, sum(l_extendedprice * (1 - l_discount)) as amount
+  from raw.lineitem join raw.orders on o_orderkey = l_orderkey join raw.customer on c_custkey = o_custkey group by all),
+people as (
+  select c_nationkey, count(*) as customers,
+    count(*) filter (c_custkey in (select o_custkey from raw.orders)) as active_customers
+  from raw.customer group by all)
+select n_name as nation, coalesce(any_value(customers), 0) as customers,
+  coalesce(any_value(active_customers), 0) as active_customers,
+  coalesce(sum(amount), 0) as net_revenue, cast(arg_max(m, (amount, m)) as date) as best_month
+from raw.nation left join sale on sale.c_nationkey = n_nationkey left join people on people.c_nationkey = n_nationkey
+group by n_name
+"""
+
+[columns]
+nation = "VARCHAR"
+customers = "BIGINT"
+active_customers = "BIGINT"
+net_revenue = "DECIMAL(38,4)"
+best_month = "DATE"
+
+[[checks]]
+name = "finance_and_growth_agree"
+why = "revenue by customer (Growth) and by month (Finance) add up to the same figure for every nation"
+sql = """
+select count(*), count(*) filter (s.net_revenue is distinct from coalesce(v.r, 0) or s.net_revenue is distinct from coalesce(m.r, 0))
+from nation_scorecard s
+left join (select nation, sum(net_revenue) as r from customer_value group by nation) v on v.nation = s.nation
+left join (select nation, sum(net_revenue) as r from revenue_monthly group by nation) m on m.nation = s.nation
+"""

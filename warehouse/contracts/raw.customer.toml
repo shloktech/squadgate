@@ -1,0 +1,21 @@
+product = "raw.customer"
+owner = "ingest"
+kind = "source"
+meaning = "Customers, each in one nation."
+grain = ["c_custkey"]
+nullable = ["c_comment"]
+
+[columns]
+c_custkey = "BIGINT"
+c_name = "VARCHAR"
+c_address = "VARCHAR"
+c_nationkey = "INTEGER"
+c_phone = "VARCHAR"
+c_acctbal = "DECIMAL(15,2)"
+c_mktsegment = "VARCHAR"
+c_comment = "VARCHAR"
+
+[[checks]]
+name = "nation_exists"
+why = "every customer belongs to a known nation"
+sql = "select count(*), count(*) filter (n_nationkey is null) from raw.customer left join raw.nation on n_nationkey = c_nationkey"

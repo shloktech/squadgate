@@ -1,0 +1,28 @@
+product = "customer_value"
+owner = "growth"
+meaning = "Lifetime orders and net revenue per customer."
+decisions = [
+  "Every customer has a row. Customers who never ordered have 0 orders, 0 revenue and no last order date.",
+  "order_count counts orders, not order lines.",
+  "Net revenue is before tax and includes returned lines.",
+]
+grain = ["customer_key"]
+nullable = ["last_order_date"]
+reference = """
+with line as (select l_orderkey, sum(l_extendedprice * (1 - l_discount)) as amount from raw.lineitem group by l_orderkey),
+     spend as (select o_custkey, count(*) as orders, sum(amount) as amount, max(o_orderdate) as last_date
+               from raw.orders left join line on l_orderkey = o_orderkey group by o_custkey)
+select c_custkey as customer_key,
+  (select n_name from raw.nation where n_nationkey = c_nationkey) as nation,
+  case when o_custkey is null then 0 else orders end as order_count,
+  case when o_custkey is null then 0 else amount end as net_revenue,
+  last_date as last_order_date
+from raw.customer left join spend on o_custkey = c_custkey
+"""
+
+[columns]
+customer_key = "BIGINT"
+nation = "VARCHAR"
+order_count = "BIGINT"
+net_revenue = "DECIMAL(38,4)"
+last_order_date = "DATE"

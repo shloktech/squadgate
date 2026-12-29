@@ -1,0 +1,4 @@
+first = "1_ship_month.sql"
+[draft."1_ship_month.sql"]
+mistake = "wrong date column"
+otherwise = "2_final.sql"

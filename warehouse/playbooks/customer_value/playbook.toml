@@ -1,0 +1,8 @@
+first = "1_inner_join.sql"
+[draft."1_inner_join.sql"]
+mistake = "inner join drops rows without a match"
+fix = { missing_rows = "2_null_revenue.sql" }
+otherwise = "3_final.sql"
+[draft."2_null_revenue.sql"]
+mistake = "missing values left as NULL"
+otherwise = "3_final.sql"

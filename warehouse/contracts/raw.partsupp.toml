@@ -1,0 +1,23 @@
+product = "raw.partsupp"
+owner = "ingest"
+kind = "source"
+meaning = "Which supplier offers which part, at what cost."
+grain = ["ps_partkey", "ps_suppkey"]
+nullable = ["ps_comment"]
+
+[columns]
+ps_partkey = "BIGINT"
+ps_suppkey = "BIGINT"
+ps_availqty = "BIGINT"
+ps_supplycost = "DECIMAL(15,2)"
+ps_comment = "VARCHAR"
+
+[[checks]]
+name = "part_and_supplier_exist"
+why = "every offer names a known part and supplier"
+sql = "select count(*), count(*) filter (p_partkey is null or s_suppkey is null) from raw.partsupp left join raw.part on p_partkey = ps_partkey left join raw.supplier on s_suppkey = ps_suppkey"
+
+[[checks]]
+name = "cost_in_range"
+why = "supply cost is between 1 and 1000, as the TPC-H specification defines"
+sql = "select count(*), count(*) filter (ps_supplycost not between 1 and 1000) from raw.partsupp"

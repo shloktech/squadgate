@@ -1,0 +1,20 @@
+product = "raw.supplier"
+owner = "ingest"
+kind = "source"
+meaning = "Suppliers, each in one nation."
+grain = ["s_suppkey"]
+nullable = ["s_comment"]
+
+[columns]
+s_suppkey = "BIGINT"
+s_name = "VARCHAR"
+s_address = "VARCHAR"
+s_nationkey = "INTEGER"
+s_phone = "VARCHAR"
+s_acctbal = "DECIMAL(15,2)"
+s_comment = "VARCHAR"
+
+[[checks]]
+name = "nation_exists"
+why = "every supplier belongs to a known nation"
+sql = "select count(*), count(*) filter (n_nationkey is null) from raw.supplier left join raw.nation on n_nationkey = s_nationkey"

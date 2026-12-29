@@ -1,0 +1,17 @@
+product = "raw.nation"
+owner = "ingest"
+kind = "source"
+meaning = "Nations, each in one region."
+grain = ["n_nationkey"]
+nullable = ["n_comment"]
+
+[columns]
+n_nationkey = "INTEGER"
+n_name = "VARCHAR"
+n_regionkey = "INTEGER"
+n_comment = "VARCHAR"
+
+[[checks]]
+name = "region_exists"
+why = "every nation belongs to a known region"
+sql = "select count(*), count(*) filter (r_regionkey is null) from raw.nation left join raw.region on r_regionkey = n_regionkey"

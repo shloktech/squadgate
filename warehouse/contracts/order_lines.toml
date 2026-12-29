@@ -1,0 +1,50 @@
+product = "order_lines"
+owner = "core"
+meaning = "Shared fact: one row per order line, with the customer, the dates, net revenue and the supplier's unit cost."
+decisions = [
+  "Net revenue is extended price times (1 - discount), before tax, never rounded.",
+  "Returned lines are included in net revenue; return_flag lets anyone separate them.",
+  "Supply cost is the cost quoted by the supplier who shipped this line, not the cheapest offer for the part.",
+]
+grain = ["order_key", "line_number"]
+reference = """
+select l_orderkey as order_key, l_linenumber as line_number,
+  (select o_custkey from raw.orders where o_orderkey = l_orderkey) as customer_key,
+  l_partkey as part_key, l_suppkey as supplier_key,
+  (select o_orderdate from raw.orders where o_orderkey = l_orderkey) as order_date,
+  l_shipdate as ship_date, l_commitdate as commit_date, l_receiptdate as receipt_date,
+  l_returnflag as return_flag, l_linestatus as line_status, l_quantity as quantity,
+  l_extendedprice as extended_price, l_discount as discount, l_tax as tax,
+  l_extendedprice * (1 - l_discount) as net_revenue,
+  (select ps_supplycost from raw.partsupp where ps_partkey = l_partkey and ps_suppkey = l_suppkey) as supply_cost
+from raw.lineitem
+"""
+
+[columns]
+order_key = "BIGINT"
+line_number = "BIGINT"
+customer_key = "BIGINT"
+part_key = "BIGINT"
+supplier_key = "BIGINT"
+order_date = "DATE"
+ship_date = "DATE"
+commit_date = "DATE"
+receipt_date = "DATE"
+return_flag = "VARCHAR"
+line_status = "VARCHAR"
+quantity = "DECIMAL(15,2)"
+extended_price = "DECIMAL(15,2)"
+discount = "DECIMAL(15,2)"
+tax = "DECIMAL(15,2)"
+net_revenue = "DECIMAL(18,4)"
+supply_cost = "DECIMAL(15,2)"
+
+[[checks]]
+name = "order_total_matches_source"
+why = "price, discount and tax add up to the order total the source system recorded"
+sql = """
+select count(*), count(*) filter (t is distinct from o_totalprice)
+from raw.orders left join (
+  select order_key, sum(floor(floor(extended_price * (1 - discount) * 100) * (1 + tax))) / 100 as t
+  from order_lines group by order_key) on order_key = o_orderkey
+"""

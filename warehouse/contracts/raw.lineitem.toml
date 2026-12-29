@@ -1,0 +1,49 @@
+product = "raw.lineitem"
+owner = "ingest"
+kind = "source"
+meaning = "One row per order line."
+grain = ["l_orderkey", "l_linenumber"]
+nullable = ["l_comment"]
+
+[columns]
+l_orderkey = "BIGINT"
+l_partkey = "BIGINT"
+l_suppkey = "BIGINT"
+l_linenumber = "BIGINT"
+l_quantity = "DECIMAL(15,2)"
+l_extendedprice = "DECIMAL(15,2)"
+l_discount = "DECIMAL(15,2)"
+l_tax = "DECIMAL(15,2)"
+l_returnflag = "VARCHAR"
+l_linestatus = "VARCHAR"
+l_shipdate = "DATE"
+l_commitdate = "DATE"
+l_receiptdate = "DATE"
+l_shipinstruct = "VARCHAR"
+l_shipmode = "VARCHAR"
+l_comment = "VARCHAR"
+
+[[checks]]
+name = "order_exists_and_ships_after_it"
+why = "every line has an order and ships 1 to 121 days after it"
+sql = "select count(*), count(*) filter (o_orderkey is null or l_shipdate not between o_orderdate + 1 and o_orderdate + 121) from raw.lineitem left join raw.orders on o_orderkey = l_orderkey"
+
+[[checks]]
+name = "received_after_shipping"
+why = "a line is received after it ships"
+sql = "select count(*), count(*) filter (l_receiptdate <= l_shipdate) from raw.lineitem"
+
+[[checks]]
+name = "offer_exists"
+why = "the supplier on the line really offers that part"
+sql = "select count(*), count(*) filter (ps_partkey is null) from raw.lineitem left join raw.partsupp on ps_partkey = l_partkey and ps_suppkey = l_suppkey"
+
+[[checks]]
+name = "price_is_quantity_times_retail"
+why = "extended price equals quantity times the part's retail price"
+sql = "select count(*), count(*) filter (p_retailprice is null or l_extendedprice <> l_quantity * p_retailprice) from raw.lineitem left join raw.part on p_partkey = l_partkey"
+
+[[checks]]
+name = "rates_in_range"
+why = "discount is 0 to 10 percent, tax 0 to 8 percent, quantity 1 to 50, return flag A, N or R"
+sql = "select count(*), count(*) filter (l_discount not between 0 and 0.10 or l_tax not between 0 and 0.08 or l_quantity not between 1 and 50 or l_returnflag not in ('A', 'N', 'R')) from raw.lineitem"

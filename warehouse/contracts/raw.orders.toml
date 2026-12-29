@@ -1,0 +1,32 @@
+product = "raw.orders"
+owner = "ingest"
+kind = "source"
+meaning = "One row per order."
+grain = ["o_orderkey"]
+nullable = ["o_comment"]
+
+[columns]
+o_orderkey = "BIGINT"
+o_custkey = "BIGINT"
+o_orderstatus = "VARCHAR"
+o_totalprice = "DECIMAL(15,2)"
+o_orderdate = "DATE"
+o_orderpriority = "VARCHAR"
+o_clerk = "VARCHAR"
+o_shippriority = "INTEGER"
+o_comment = "VARCHAR"
+
+[[checks]]
+name = "customer_exists"
+why = "every order names a known customer"
+sql = "select count(*), count(*) filter (c_custkey is null) from raw.orders left join raw.customer on c_custkey = o_custkey"
+
+[[checks]]
+name = "total_matches_lines"
+why = "the order total equals its lines, truncated to cents after discount and again after tax (exact on clean data)"
+sql = """
+select count(*), count(*) filter (t is distinct from o_totalprice)
+from raw.orders left join (
+  select l_orderkey, sum(floor(floor(l_extendedprice * (1 - l_discount) * 100) * (1 + l_tax))) / 100 as t
+  from raw.lineitem group by l_orderkey) on l_orderkey = o_orderkey
+"""

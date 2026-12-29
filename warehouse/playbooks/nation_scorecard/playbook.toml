@@ -1,0 +1,4 @@
+first = "1_inner_join.sql"
+[draft."1_inner_join.sql"]
+mistake = "inner join drops rows without a match"
+otherwise = "2_final.sql"
