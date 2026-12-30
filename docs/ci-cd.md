@@ -8,6 +8,8 @@
 | `python pipeline.py ci` | CI only. Nothing is deployed |
 | `python pipeline.py cd` | CD only: deploys the files as they are, without testing them. Takes about ten seconds |
 
+On a computer without Python, `bash setup.sh` does the same as `python pipeline.py cd`: it builds the image and starts the application, without the tests.
+
 The application is then at **http://127.0.0.1:8090**. To fill its warehouse, open the Guided demo and press the first button. If there is something in it already, the page asks before it erases that.
 
 ## What happens
@@ -49,6 +51,7 @@ The application is then at **http://127.0.0.1:8090**. To fill its warehouse, ope
 | Path | What it holds |
 |---|---|
 | `pipeline.py` | The pipeline |
+| `setup.sh` | Builds and starts the application with nothing but Docker |
 | `deploy/Dockerfile` | The image. `app` is what gets deployed, `test` is the same plus the tests |
 | `deploy/compose.yaml` | The container: its port, its data and its limits |
 | `deploy/healthy.py`, `deploy/tpch.py` | Two small helpers inside the image: the health check, and the generator of the practice data |

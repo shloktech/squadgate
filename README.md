@@ -10,7 +10,17 @@ Several agent squads work on one warehouse at the same time. This system lets th
 
 **[Watch the full demo](docs/demo.mp4)** (9 and a half minutes, with sound; the preview above is silent). It explains from the beginning what squadgate is, then shows every part in the running application. The data is invented, and waiting times are shortened.
 
-## Run it
+## Set it up with one command
+
+```
+bash setup.sh
+```
+
+You need Docker and the internet, nothing else. Get this project (clone it, or download it as a ZIP file and unpack it) and run the command in its folder; on Windows, use Git Bash. The script builds the image, creates a place for the data, starts the application and waits until it answers. It is then at http://127.0.0.1:8090. Choose **Guided demo** and press the first button.
+
+Run it again after a change to the code: the new version replaces the old one, and the data stays. It does not run the tests; the [pipeline](#test-and-deploy-it-cicd) does.
+
+## Run it without Docker
 
 ```
 python run.py
@@ -100,6 +110,7 @@ The warehouse stays in `var/demo` after the run. These commands use the same gat
 | `squadgate/squads.py`, `llm.py` | The agents: Modeler, Liaison, and the optional Claude adapter |
 | `warehouse/contracts/` | One contract per product. A new warehouse takes them as approved by the steward. In a warehouse that exists already, `propose` a change |
 | `warehouse/playbooks/` | The scripted agents' drafts, wrong ones included |
+| `setup.sh` | Brings the application up on a computer that has only Docker |
 | `pipeline.py`, `deploy/` | CI/CD: the pipeline, and how the image and the container are made |
 | `docs/design-note.pdf` | The design note |
 | `docs/ci-cd.md` | The pipeline and the deployed application |
