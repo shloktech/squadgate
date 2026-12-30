@@ -86,7 +86,7 @@ The warehouse stays in `var/demo` after the run. These commands use the same gat
 | `README.md` | What squadgate is, and how to set it up and explore it |
 | `docs/design-note.pdf` | The design note |
 | `docs/ci-cd.md` | The pipeline and the deployed application |
-| `docs/demo.mp4`, `docs/demo.gif` | The demo video, and its short preview for the README |
+| `docs/demo.gif` | The short preview of the demo video for the README. The video itself is on YouTube |
 | `docs/beginners-guide.pdf` | The whole project explained from the beginning, for somebody who has never seen it |
 
 ## Tests

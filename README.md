@@ -17,9 +17,9 @@ It has six parts:
 
 ## Demo video
 
-[![Short preview: four squads build reports, the gate refuses a wrong one, and a person approves a change that reaches every report in one release](docs/demo.gif)](docs/demo.mp4)
+[![Short preview: four squads build reports, the gate refuses a wrong one, and a person approves a change that reaches every report in one release](docs/demo.gif)](https://www.youtube.com/watch?v=s90YrcMoHJ4)
 
-**[Watch the full demo](docs/demo.mp4)** (9 and a half minutes, with sound; the preview above is silent). It explains from the beginning what squadgate is, then shows every part in the running application. The data is invented, and waiting times are shortened.
+**[Watch the full demo on YouTube](https://www.youtube.com/watch?v=s90YrcMoHJ4)** (9 and a half minutes, with sound; the preview above is silent). It explains from the beginning what squadgate is, then shows every part in the running application. The data is invented, and waiting times are shortened.
 
 ## Requirements
 

@@ -1,5 +1,7 @@
 # squadgate: parallel squads, correct answers
 
+**Demo video** (9 and a half minutes): [https://www.youtube.com/watch?v=s90YrcMoHJ4](https://www.youtube.com/watch?v=s90YrcMoHJ4)
+
 ## 1. What the system promises
 
 **Every query reads one release. In a release, every product was built from exactly the versions in that same release, and passed its approved contract on exactly those files.** If that cannot be shown for a change, the change does not become visible and people keep reading the last good release.
