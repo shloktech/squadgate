@@ -118,7 +118,7 @@ def demo(root: Path, sf: float, llm: bool = False) -> int:
         code = play(Path(root), sf, llm)
         run = config.command(root)
         print(f"""
-The warehouse is still there. Try to break it yourself (see README.md):
+The warehouse is still there. Try to break it yourself (see docs/command-line.md):
   {run} status
   {run} read "select * from nation_scorecard order by net_revenue desc"
   {run} show revenue_monthly --sql --out my.sql      (edit it, then)
