@@ -1,5 +1,6 @@
 """Immutable files. Each build gets a fresh name, so nobody ever replaces a file someone is reading
 (Windows refuses that anyway). A file is hashed before it is used and again after."""
+
 import hashlib
 import os
 import stat
@@ -33,6 +34,7 @@ def seal(path: Path) -> str:
 
 def verify(cat, artifacts) -> None:
     """Raise Damaged unless every file still has the bytes the catalog recorded."""
+
     def check(a):
         path = cat.path(a)
         if not path.exists():

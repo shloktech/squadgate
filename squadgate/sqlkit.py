@@ -1,4 +1,5 @@
 """Reads SQL structure with DuckDB's own parser. Dependencies are extracted, never declared by the agent."""
+
 import json
 import re
 from functools import lru_cache
@@ -12,18 +13,57 @@ NAME = re.compile(r"(raw\.)?(?!duckdb_|pg_|sqlite_|pragma_)[a-z][a-z0-9_]*")
 SAFE_TABLE_FUNCTIONS = {"unnest", "range", "generate_series"}
 _parser = duckdb.connect()
 # Anything that can answer differently on the same input: chance, the clock, the session.
-KEYWORDS = {"current_date", "current_time", "current_timestamp", "current_user", "current_role", "current_schema",
-            "current_catalog", "localtime", "localtimestamp", "session_user"}
-UNSTABLE = KEYWORDS | {r[0] for r in _parser.execute(
-    "select distinct function_name from duckdb_functions() where stability = 'VOLATILE'").fetchall()} | {
-    "now", "today", "transaction_timestamp", "txid_current", "getvariable", "in_search_path"}
+KEYWORDS = {
+    "current_date",
+    "current_time",
+    "current_timestamp",
+    "current_user",
+    "current_role",
+    "current_schema",
+    "current_catalog",
+    "localtime",
+    "localtimestamp",
+    "session_user",
+}
+UNSTABLE = (
+    KEYWORDS
+    | {
+        r[0]
+        for r in _parser.execute(
+            "select distinct function_name from duckdb_functions() where stability = 'VOLATILE'"
+        ).fetchall()
+    }
+    | {
+        "now",
+        "today",
+        "transaction_timestamp",
+        "txid_current",
+        "getvariable",
+        "in_search_path",
+    }
+)
 UNSTABLE_PREFIX = ("current_", "get_current_")
-_macros = {name: {*re.findall(r"\w+(?=\s*\()", body.lower()), *(KEYWORDS & set(re.findall(r"\w+", body.lower())))} for name, body in _parser.execute(
-    "select function_name, string_agg(macro_definition, ' ') from duckdb_functions() "
-    "where macro_definition is not null group by 1").fetchall()}
-while found := {n for n, words in _macros.items() if n not in UNSTABLE and
-                any((w in UNSTABLE and w != "error") or w.startswith(UNSTABLE_PREFIX) for w in words)}:
-    UNSTABLE |= found  # a macro is as unstable as anything it is made of, for example ago()
+_macros = {
+    name: {
+        *re.findall(r"\w+(?=\s*\()", body.lower()),
+        *(KEYWORDS & set(re.findall(r"\w+", body.lower()))),
+    }
+    for name, body in _parser.execute(
+        "select function_name, string_agg(macro_definition, ' ') from duckdb_functions() "
+        "where macro_definition is not null group by 1"
+    ).fetchall()
+}
+while found := {
+    n
+    for n, words in _macros.items()
+    if n not in UNSTABLE
+    and any(
+        (w in UNSTABLE and w != "error") or w.startswith(UNSTABLE_PREFIX) for w in words
+    )
+}:
+    UNSTABLE |= (
+        found  # a macro is as unstable as anything it is made of, for example ago()
+    )
 
 
 class SqlError(Exception):
@@ -32,8 +72,8 @@ class SqlError(Exception):
 
 class Facts(NamedTuple):
     tables: frozenset[str]
-    unstable: frozenset[str]   # functions that make a result unrepeatable
-    collated: bool             # COLLATE would make a comparison ignore differences
+    unstable: frozenset[str]  # functions that make a result unrepeatable
+    collated: bool  # COLLATE would make a comparison ignore differences
 
 
 def refs(sql: str) -> frozenset[str]:
@@ -45,14 +85,20 @@ def repeatable_refs(sql: str) -> frozenset[str]:
     """Same, for SQL whose result is stored or judged: it must give the same answer every time."""
     facts = inspect(sql)
     if facts.unstable:
-        raise SqlError(f"{', '.join(sorted(facts.unstable))} is not allowed: the result must depend on the data only")
+        raise SqlError(
+            f"{', '.join(sorted(facts.unstable))} is not allowed: the result must depend on the data only"
+        )
     return facts.tables
 
 
 @lru_cache(maxsize=1024)
 def inspect(sql: str) -> Facts:
     try:
-        tree = json.loads(_parser.cursor().execute("select json_serialize_sql(?::varchar)", [sql]).fetchone()[0])
+        tree = json.loads(
+            _parser.cursor()
+            .execute("select json_serialize_sql(?::varchar)", [sql])
+            .fetchone()[0]
+        )
     except duckdb.Error as e:
         raise SqlError(str(e)) from None
     except RecursionError:
@@ -77,16 +123,26 @@ def inspect(sql: str) -> Facts:
         for entry in (node.get("cte_map") or {}).get("map", []):
             name = entry["key"].lower()
             body = entry["value"]
-            itself = {name} if (body.get("query_node") or {}).get("type") == "RECURSIVE_CTE_NODE" else set()
-            todo.append((body, scope | itself))  # a CTE sees the ones before it, not itself
+            itself = (
+                {name}
+                if (body.get("query_node") or {}).get("type") == "RECURSIVE_CTE_NODE"
+                else set()
+            )
+            todo.append(
+                (body, scope | itself)
+            )  # a CTE sees the ones before it, not itself
             scope |= {name}
         kind = node.get("type")
         if kind == "BASE_TABLE":
             if node.get("catalog_name"):
-                raise SqlError(f"catalog-qualified table {node['table_name']} is not allowed")
+                raise SqlError(
+                    f"catalog-qualified table {node['table_name']} is not allowed"
+                )
             if node.get("sample"):
                 unstable.add("tablesample")
-            schema, name = (node.get("schema_name") or "").lower(), node["table_name"].lower()
+            schema, name = (node.get("schema_name") or "").lower(), node[
+                "table_name"
+            ].lower()
             if schema or name not in scope:
                 tables.add(f"{schema}.{name}" if schema else name)
         elif kind == "TABLE_FUNCTION":
@@ -95,8 +151,11 @@ def inspect(sql: str) -> Facts:
                 raise SqlError(f"table function {fn}() is not allowed")
         elif kind == "FUNCTION" and is_unstable(node):
             unstable.add(node["function_name"] + "()")
-        elif kind == "COLUMN_REF" and len(node.get("column_names", [])) == 1 and \
-                node["column_names"][0].lower() in KEYWORDS:
+        elif (
+            kind == "COLUMN_REF"
+            and len(node.get("column_names", [])) == 1
+            and node["column_names"][0].lower() in KEYWORDS
+        ):
             unstable.add(node["column_names"][0])
         elif kind == "COLLATE":
             collated = True

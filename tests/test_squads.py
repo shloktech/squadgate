@@ -1,4 +1,5 @@
 """The agents: they learn, wait, cooperate and object. And the optional Claude adapter, against a stub."""
+
 import json
 import threading
 import time
@@ -14,16 +15,23 @@ TEAM = ("core", "finance", "growth", "supply")
 
 
 def run_team(lab: Lab, names=TEAM, approve=True):
-    threads = [threading.Thread(target=lambda n=n: Squad(Catalog(lab.root), n).run(60)) for n in names]
+    threads = [
+        threading.Thread(target=lambda n=n: Squad(Catalog(lab.root), n).run(60))
+        for n in names
+    ]
     [t.start() for t in threads]
     while any(t.is_alive() for t in threads):
         if approve:
-            for m in lab.cat.all("select body from message where recipient='steward' and done=0"):
+            for m in lab.cat.all(
+                "select body from message where recipient='steward' and done=0"
+            ):
                 steward.approve(lab.cat, json.loads(m["body"])["subject"])
         time.sleep(0.1)
 
 
-def test_team_builds_everything_and_the_second_team_repeats_no_mistake(empty, source, tmp_path):
+def test_team_builds_everything_and_the_second_team_repeats_no_mistake(
+    empty, source, tmp_path
+):
     ingest.ingest(empty.cat, source)
     for product, (squad, _) in FINAL.items():
         add_task(empty.cat, squad, "build", product)
@@ -43,7 +51,10 @@ def test_team_builds_everything_and_the_second_team_repeats_no_mistake(empty, so
     for product, (squad, _) in FINAL.items():
         add_task(second.cat, squad, "build", product)
     run_team(second)
-    assert set(FINAL) <= set(second.items) and second.cat.one("select count(*) n from attempt")["n"] == 0
+    assert (
+        set(FINAL) <= set(second.items)
+        and second.cat.one("select count(*) n from attempt")["n"] == 0
+    )
     second.cat.close()
 
 
@@ -52,24 +63,45 @@ def test_shared_definition_change_lands_as_one_release(lab):
     add_task(lab.cat, "core", "redefine", "order_lines", NET_OF_RETURNS)
     run_team(lab)
     assert lab.head == before + 1
-    assert all("'R' then 0" in lab.contract(p) for p in ("order_lines", "revenue_monthly", "customer_value",
-                                                         "nation_scorecard", "supplier_margin"))
+    assert all(
+        "'R' then 0" in lab.contract(p)
+        for p in (
+            "order_lines",
+            "revenue_monthly",
+            "customer_value",
+            "nation_scorecard",
+            "supplier_margin",
+        )
+    )
     lab.sound()
 
 
 def test_core_alone_cannot_change_the_shared_definition(lab):
-    part = lab.draft("order_lines", lab.sql("order_lines").replace(*NET_OF_RETURNS["edit"]),
-                     restate(lab.contract("order_lines"), NET_OF_RETURNS))
+    part = lab.draft(
+        "order_lines",
+        lab.sql("order_lines").replace(*NET_OF_RETURNS["edit"]),
+        restate(lab.contract("order_lines"), NET_OF_RETURNS),
+    )
     out = gate.publish(lab.cat, part)
     assert out.status == "rejected"
-    assert {f["product"] for f in out.failures} == {"revenue_monthly", "customer_value", "nation_scorecard", "supplier_margin"}
+    assert {f["product"] for f in out.failures} == {
+        "revenue_monthly",
+        "customer_value",
+        "nation_scorecard",
+        "supplier_margin",
+    }
 
 
 def test_a_squad_refuses_to_approve_more_than_was_announced(lab):
-    body = restate(lab.contract("order_lines"), NET_OF_RETURNS) + "\n# and something nobody mentioned\n"
+    body = (
+        restate(lab.contract("order_lines"), NET_OF_RETURNS)
+        + "\n# and something nobody mentioned\n"
+    )
     change = gate.propose(lab.cat, "core", "order_lines", contract=body)
     subject = f"contract:order_lines:{lab.items['order_lines']['contract']}->{contracts.contract_id(body)}"
-    Squad(lab.cat, "finance").review(change, {"subject": subject, "spec": NET_OF_RETURNS})
+    Squad(lab.cat, "finance").review(
+        change, {"subject": subject, "spec": NET_OF_RETURNS}
+    )
     assert not lab.cat.one("select 1 from approval where subject=?", subject)
 
 
@@ -92,27 +124,54 @@ class StubClaude:
     def create(self, **request):
         self.requests.append(request)
         text = json.dumps(self.answers.pop(0)) if self.answers else ""
-        return SimpleNamespace(stop_reason=self.stop_reason, content=[SimpleNamespace(type="thinking", thinking=""),
-                                                                      SimpleNamespace(type="text", text=text)])
+        return SimpleNamespace(
+            stop_reason=self.stop_reason,
+            content=[
+                SimpleNamespace(type="thinking", thinking=""),
+                SimpleNamespace(type="text", text=text),
+            ],
+        )
 
 
 def test_claude_adapter_uses_the_same_gate_and_learns(lab):
     from conftest import sql_of
     from squadgate.llm import MODEL, ClaudeModeler
-    stub = StubClaude([{"sql": sql_of("customer_value", "1_inner_join.sql"), "previous_mistake": ""},
-                       {"sql": "-- claude\n" + sql_of("customer_value"), "previous_mistake": "inner join lost customers"}])
+
+    stub = StubClaude(
+        [
+            {
+                "sql": sql_of("customer_value", "1_inner_join.sql"),
+                "previous_mistake": "",
+            },
+            {
+                "sql": "-- claude\n" + sql_of("customer_value"),
+                "previous_mistake": "inner join lost customers",
+            },
+        ]
+    )
     add_task(lab.cat, "growth", "build", "customer_value")
     Squad(lab.cat, "growth", ClaudeModeler(stub)).run(30)
     assert lab.sql("customer_value").startswith("-- claude")
-    assert lab.cat.one("select check_name from lesson where mistake='inner join lost customers'")["check_name"] == "missing_rows"
+    assert (
+        lab.cat.one(
+            "select check_name from lesson where mistake='inner join lost customers'"
+        )["check_name"]
+        == "missing_rows"
+    )
     first, second = (json.loads(r["messages"][0]["content"]) for r in stub.requests)
-    assert stub.requests[0]["model"] == MODEL and "raw.lineitem" in first["tables_you_may_read"]
+    assert (
+        stub.requests[0]["model"] == MODEL
+        and "raw.lineitem" in first["tables_you_may_read"]
+    )
     assert second["your_rejected_drafts"][0]["failed_check"] == "missing_rows"
-    assert "reference" not in json.dumps(first), "the model must not see the contract's own derivation"
+    assert "reference" not in json.dumps(
+        first
+    ), "the model must not see the contract's own derivation"
 
 
 def test_claude_refusal_parks_the_task(lab):
     from squadgate.llm import ClaudeModeler
+
     add_task(lab.cat, "growth", "build", "customer_value")
     Squad(lab.cat, "growth", ClaudeModeler(StubClaude([], "refusal"))).run(10)
     assert lab.cat.one("select status from task")["status"] == "parked"

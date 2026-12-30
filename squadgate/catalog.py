@@ -3,6 +3,7 @@
 DuckDB cannot play this role because a writer locks out every other process.
 Every write goes through Catalog.write(), so no multi-row change can be half applied.
 """
+
 import json
 import os
 import sqlite3
@@ -74,13 +75,18 @@ def enter(root: Path, alone: bool = False):
     if os.name == "nt":
         return open(os.devnull)
     import fcntl
+
     root.parent.mkdir(parents=True, exist_ok=True)
     guard, end = open(root.with_name(f"{root.name}.users"), "a"), time.monotonic() + 1
-    with open(root.with_name(f"{root.name}.door"), "a") as door:  # without it a busy page always has somebody inside
+    with open(
+        root.with_name(f"{root.name}.door"), "a"
+    ) as door:  # without it a busy page always has somebody inside
         fcntl.flock(door, fcntl.LOCK_EX if alone else fcntl.LOCK_SH)
         while True:
             try:
-                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB if alone else fcntl.LOCK_SH)
+                fcntl.flock(
+                    guard, fcntl.LOCK_EX | fcntl.LOCK_NB if alone else fcntl.LOCK_SH
+                )
                 return guard
             except BlockingIOError:
                 if time.monotonic() > end:
@@ -109,13 +115,17 @@ class Catalog:
         self.store = self.root / "store"
         self.store.mkdir(parents=True, exist_ok=True)
         # isolation_level=None: we issue BEGIN ourselves, so nothing is committed behind our back.
-        self.db = sqlite3.connect(self.root / "catalog.sqlite", isolation_level=None, timeout=60)
+        self.db = sqlite3.connect(
+            self.root / "catalog.sqlite", isolation_level=None, timeout=60
+        )
         try:
             self.db.row_factory = sqlite3.Row
             self.db.execute("pragma busy_timeout=60000")
             use_wal(self.db)
             self.db.execute("pragma synchronous=full")
-            self.db.executescript(SCHEMA)  # every time: this version may know a table that the one before did not have
+            self.db.executescript(
+                SCHEMA
+            )  # every time: this version may know a table that the one before did not have
         except BaseException:
             self.close()  # a file that is not readable must not stay open, or nobody could replace it
             raise
