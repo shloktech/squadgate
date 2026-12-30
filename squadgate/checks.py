@@ -3,10 +3,14 @@
 A check passes only if it compared something (compared > 0) and found no violations. NULLs are compared with
 IS DISTINCT FROM, so a NULL can never slip through as "no violation found".
 """
+import hashlib
+from pathlib import Path
+
 import duckdb
 
 from .sqlkit import literal, parquet, quote, relation
 
+VERSION = hashlib.sha256((Path(__file__).read_text(encoding="utf-8") + duckdb.__version__).encode()).hexdigest()[:16]
 NUMERIC = ("DECIMAL", "BIGINT", "INTEGER", "HUGEINT", "DOUBLE")
 
 
@@ -80,7 +84,7 @@ def compare_to_reference(con, contract, product, add) -> bool:
                       f"full join (select {typed}, 1 _r from _ref) r on {on}").fetchone()
     stop = False
     for i, name in enumerate(tests):
-        stop = add(name, row[0], row[1 + 2 * i], f"{row[1 + 2 * i]:,} rows, for example {show(row[2 + 2 * i])}") or stop
+        stop = add(name, row[0], row[1 + 2 * i], f"{row[1 + 2 * i]:,} row{'' if row[1 + 2 * i] == 1 else 's'}, for example {show(row[2 + 2 * i])}") or stop
     return stop
 
 

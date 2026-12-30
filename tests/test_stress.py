@@ -2,8 +2,10 @@
 import json
 import os
 import random
+import runpy
 import subprocess
 import sys
+import threading
 import time
 
 from conftest import FINAL, REPO, sql_of
@@ -16,9 +18,9 @@ def test_readers_stay_consistent_under_random_publishes_and_kills(lab):
     readers = [subprocess.Popen([sys.executable, "-m", "squadgate.readers", str(lab.root)], env=env,
                                 stdout=subprocess.PIPE, text=True) for _ in range(2)]
     before, running, killed = lab.head, [], 0
-    end = time.time() + 25
+    enough, too_long = time.time() + 25, time.time() + 300
     n = 0
-    while time.time() < end:
+    while time.time() < enough or (lab.head - before < 5 or killed < 2) and time.time() < too_long:
         running = [p for p in running if p.poll() is None]
         if len(running) < 4:
             n += 1
@@ -38,3 +40,14 @@ def test_readers_stay_consistent_under_random_publishes_and_kills(lab):
     from squadgate.audit import audit
     for release in range(before, lab.head + 1):
         assert audit(lab.root, release, deep=False) == []
+
+
+def test_readers_notice_a_damaged_report(lab, monkeypatch, capsys):
+    """The test above relies on what they report, so they have to be able to report something."""
+    lab.flip_byte("revenue_monthly")
+    monkeypatch.setattr(sys, "argv", ["readers", str(lab.root)])
+    monkeypatch.delitem(sys.modules, "squadgate.readers", raising=False)  # another test may have imported it, and then runpy warns
+    threading.Timer(2, (lab.root / "stop-readers").touch).start()
+    runpy.run_module("squadgate.readers", run_name="__main__")
+    seen = json.loads(capsys.readouterr().out)
+    assert 0 < seen["sessions"] == seen["failed"], seen

@@ -83,12 +83,18 @@ def scale(text: str) -> float:
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="run.py", description="Squads build in parallel; readers only see proven releases.")
-    ap.add_argument("--store", type=Path, default=VAR / "demo", help="warehouse folder (default: the demo's)")
+    ap.add_argument("--store", type=Path, help="warehouse folder (default: var/demo, or var/ui for the web page)")
     sub = ap.add_subparsers(dest="command")
 
     p = sub.add_parser("demo", help="the full run: build, race, break, repair, audit (default)")
     p.add_argument("--sf", type=scale, default=1.0)
     p.add_argument("--llm", action="store_true", help="let Claude write the SQL instead of the scripted agent")
+
+    p = sub.add_parser("serve", help="the web page and its API, on this computer only")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--no-browser", action="store_true", help="do not open the page")
+    p.add_argument("--host", default="127.0.0.1", help="leave this: whoever can reach the page can act as any squad. "
+                                                       "Only a container needs 0.0.0.0")
 
     p = sub.add_parser("propose", help="act as an agent: submit SQL and/or a contract")
     p.add_argument("--squad", required=True)
@@ -129,6 +135,10 @@ def main(argv=None) -> int:
     p.add_argument("--to", type=int, required=True)
 
     a = ap.parse_args(argv)
+    a.store = a.store or VAR / ("ui" if a.command == "serve" else "demo")
+    if a.command == "serve":
+        from .api import serve
+        return serve(a.store.resolve(), a.port, not a.no_browser, a.host)
     if a.command in (None, "demo"):
         from .demo import demo
         return demo(a.store, getattr(a, "sf", 1.0), getattr(a, "llm", False))

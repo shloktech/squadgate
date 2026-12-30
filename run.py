@@ -1,6 +1,6 @@
 """One command: python run.py
 
-Uses only the standard library to create .venv, install the pinned DuckDB, and hand over to squadgate.
+Uses only the standard library to create .venv, install the pinned packages, and hand over to squadgate.
 """
 import hashlib
 import os
@@ -24,7 +24,7 @@ def prepare() -> None:
         lock_file(lock)
         if stamp.exists() and stamp.read_text() == wanted:
             return
-        print("First run: creating .venv and installing DuckDB ...", flush=True)
+        print("First run: creating .venv and installing DuckDB and FastAPI ...", flush=True)
         if not PYTHON.exists():
             venv.create(VENV, with_pip=True)
         subprocess.check_call([str(PYTHON), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",

@@ -1,6 +1,7 @@
 """Where things live, and the test hook that lets us stop or kill the process at a named step."""
 import os
 import sys
+import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -32,6 +33,19 @@ def python() -> str:
     except ValueError:  # another drive
         path = sys.executable
     return path if " " not in path else f'& "{path}"' if os.name == "nt" else f'"{path}"'
+
+
+def wait_for_parent() -> None:
+    """Returns when the process that started this one has ended, whatever the reason: then the pipe between them ends too."""
+    while os.read(0, 1):  # nothing is ever sent. Not sys.stdin: its lock would block the interpreter from ending
+        pass
+
+
+def end_with_parent() -> None:
+    def wait():
+        wait_for_parent()
+        os._exit(3)
+    threading.Thread(target=wait, daemon=True).start()
 
 
 HOOKS: dict = {}  # tests put callables here to force an interleaving

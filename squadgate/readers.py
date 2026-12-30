@@ -5,12 +5,13 @@ import time
 from pathlib import Path
 
 from .catalog import Catalog
+from .config import end_with_parent
 from .reader import Snapshot
 
 
-def session(cat: Catalog) -> tuple[int, str | None] | None:
+def session(cat: Catalog, snapshot: Snapshot | None = None) -> tuple[int, str | None] | None:
     """One reading session: (release, problem), or None while there are not yet two products to compare."""
-    s = Snapshot(cat)
+    s = snapshot or Snapshot(cat)
     views = [p for p in ("customer_value", "revenue_monthly", "nation_scorecard") if p in s.items]
     if len(views) < 2:
         return None
@@ -23,6 +24,8 @@ def session(cat: Catalog) -> tuple[int, str | None] | None:
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--child" in sys.argv:
+        end_with_parent()
     cat, seen, sessions, problems = Catalog(root), set(), 0, []
     while not (root / "stop-readers").exists():
         try:

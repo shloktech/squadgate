@@ -7,6 +7,12 @@ from .catalog import Catalog
 
 def approve(cat: Catalog, subject: str, approver: str = "steward") -> None:
     check(cat, subject, approver)
+    if too_late(cat, subject):  # nothing would use up this yes, so it would silently wave through a later change
+        answer(cat, subject, approver)
+        raise ValueError(f"{subject} is already live in release {cat.head()[0]}; there is nothing left to approve")
+    if outlived(cat, subject):
+        answer(cat, subject, approver)
+        raise ValueError(f"{subject} starts from a version that is no longer live. Propose the change again on top of what is live now")
     gate.approve(cat, subject, approver)
     answer(cat, subject, approver)
 
@@ -63,6 +69,17 @@ def too_late(cat: Catalog, subject: str) -> bool:
     if not live or kind not in ("contract", "loss"):
         return False
     return after == (live["contract"] if kind == "contract" else cat.artifact(live["artifact"])["sha256"][:12])
+
+
+def outlived(cat: Catalog, subject: str) -> bool:
+    """Is what this step starts from no longer live? Then its change ends in a conflict, whatever a person says."""
+    kind, product, rest = subject.split(":", 2)
+    live, before = cat.head()[1].get(product), rest.partition("->")[0]
+    if kind == "contract":
+        return before != (live["contract"] if live else "new")
+    if kind == "retire":
+        return not live or live["contract"] != rest
+    return kind == "loss" and (not live or cat.artifact(live["artifact"])["sha256"][:12] != before.partition(":")[2])
 
 
 def answer(cat: Catalog, subject: str, approver: str) -> None:

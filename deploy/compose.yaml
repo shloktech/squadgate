@@ -1,0 +1,25 @@
+# The deployed application: one container. "python pipeline.py" builds the image and starts it.
+#
+#   docker compose -f deploy/compose.yaml stop       (start, logs -f ...)
+name: squadgate
+
+services:
+  app:
+    image: squadgate:latest
+    pull_policy: never               # the image was built on this computer
+    init: true                       # passes a request to stop on, and buries the processes that a crash test has killed
+    restart: unless-stopped          # it comes back when the computer starts again
+    stop_grace_period: 30s           # requests that are running may finish
+    ports: ["127.0.0.1:8090:8000"]   # this computer only
+    volumes: ["data:/data", "../var/inbox:/inbox:ro"]
+    environment:
+      SQUADGATE_FILES_HINT: This server runs in a container and sees one folder of this computer, var/inbox in the project.
+        Put the file there and enter /inbox/ followed by its name.
+    healthcheck: {test: ["CMD", "python", "deploy/healthy.py"], interval: 10s, timeout: 5s, retries: 3, start_period: 60s, start_interval: 500ms}
+    mem_limit: 8g                    # one greedy query must not take the whole computer
+    ulimits: {core: 1}               # 1 means: a query that crashes leaves no copy of its memory on this computer
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data: {name: squadgate-data, external: true}   # external: not even "down --volumes" deletes it

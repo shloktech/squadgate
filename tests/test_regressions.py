@@ -1,5 +1,6 @@
 """Ways in which reviewers managed to break earlier versions of this system, replayed."""
 import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -66,6 +67,28 @@ def test_half_exported_delivery_leaves_nothing_to_resume(lab):
     assert code == 137 and not lab.cat.one("select 1 from change where status = 'open'")
 
 
+def test_fingerprint_does_not_depend_on_the_version_of_duckdb(lab, source):
+    """DuckDB's hash() may change with its version. The right source would then count as different data, and a repair be refused."""
+    def stored(table):
+        return lab.cat.artifact(lab.items[f"raw.{table}"]["artifact"])
+
+    with duckdb.connect(str(source), read_only=True) as con:
+        texts = ["\x1f".join(map(str, row)) for row in con.execute("select * from nation").fetchall()]
+        total = sum(int.from_bytes(hashlib.md5(text.encode()).digest()[8:], "little") for text in texts)  # anyone can redo it
+        assert stored("nation")["fingerprint"].startswith(f"md5:25:{total}:")
+        # A warehouse that was filled when it still was hash().
+        for table in config.RAW_TABLES:
+            rows, total = con.execute(f"select count(*), sum(hash(_row)::hugeint) from {table} _row").fetchone()
+            shape = stored(table)["fingerprint"].split(":")[-1]
+            lab.cat.run("update artifact set fingerprint=? where id=?", f"{rows}:{total}:{shape}", stored(table)["id"])
+    assert ingest.ingest(lab.cat, source).status == "unchanged"
+    lab.flip_byte("raw.nation")
+    assert steward.repair(lab.cat)[1].ok
+    with edited(lab, ["update nation set n_name = 'NUMIDIA' where n_nationkey = 0"]) as incoming:
+        assert ingest.ingest(lab.cat, incoming).ok
+    assert [stored(table)["fingerprint"].startswith("md5:") for table in ("nation", "region")] == [True, False]
+
+
 def test_missing_raw_file_is_noticed_by_ingest(lab, source):
     lab.file("raw.nation").unlink()
     out = ingest.ingest(lab.cat, source)
@@ -79,6 +102,25 @@ def test_raw_rollback(lab):
     assert steward.rollback(lab.cat, "ingest", "raw.customer", start).status == "published"
     assert str(Snapshot(lab.cat).scalar(BALANCE)) == before
     lab.sound()
+
+
+def test_contract_is_checked_again_if_only_the_contract_looks_at_what_changed(lab):
+    """The product is not built from the table, so nothing but the rule about proof stands between it and a wrong answer."""
+    body = '''product = "first_nation"
+owner = "growth"
+meaning = "The nation with number 0."
+decisions = ["One row."]
+grain = ["nation_key"]
+reference = "select n_nationkey as nation_key, n_name as nation from raw.nation where n_nationkey = 0"
+[columns]
+nation_key = "INTEGER"
+nation = "VARCHAR"
+'''
+    gate.approve(lab.cat, f"contract:first_nation:new->{contracts.contract_id(body)}", "steward")
+    change = gate.propose(lab.cat, "growth", "first_nation", sql="select 0 as nation_key, 'ALGERIA' as nation", contract=body)
+    with edited(lab, ["update nation set n_name = 'NUMIDIA' where n_nationkey = 0"]) as incoming:
+        just_before_commit(lambda: ingest.ingest(lab.cat, incoming))
+        assert gate.publish(lab.cat, change).status == "rejected"
 
 
 # --- changes and their parts -----------------------------------------------------------------------------------

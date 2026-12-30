@@ -4,7 +4,9 @@ DuckDB cannot play this role because a writer locks out every other process.
 Every write goes through Catalog.write(), so no multi-row change can be half applied.
 """
 import json
+import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,6 +52,8 @@ create table if not exists task(
 create table if not exists message(
   id integer primary key, sender text not null, recipient text not null, kind text not null,
   change_id text, body text not null, done integer not null default 0, at text not null);
+create table if not exists asked(             -- approvals a change waits for that no squad has sent as a message
+  change_id text not null, subject text not null, approver text not null, primary key(change_id, subject, approver));
 create table if not exists lesson(            -- written only after the corrected work was published
   mistake text primary key, check_name text not null, squad text not null, product text not null,
   release_id integer not null, at text not null);
@@ -60,19 +64,61 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def enter(root: Path, alone: bool = False):
+    """A lock next to the warehouse, shared by everybody who has the catalog open. `alone` is for emptying it: for up to a
+    second nobody else gets in, so that those inside can finish. BlockingIOError if one of them stays longer.
+
+    Windows needs none, because it does not delete a file that is in use. Linux does, and then another process, such as
+    a command in a terminal, would go on writing into a catalog that no longer has a name.
+    """
+    if os.name == "nt":
+        return open(os.devnull)
+    import fcntl
+    root.parent.mkdir(parents=True, exist_ok=True)
+    guard, end = open(root.with_name(f"{root.name}.users"), "a"), time.monotonic() + 1
+    with open(root.with_name(f"{root.name}.door"), "a") as door:  # without it a busy page always has somebody inside
+        fcntl.flock(door, fcntl.LOCK_EX if alone else fcntl.LOCK_SH)
+        while True:
+            try:
+                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB if alone else fcntl.LOCK_SH)
+                return guard
+            except BlockingIOError:
+                if time.monotonic() > end:
+                    guard.close()
+                    raise
+                time.sleep(0.01)
+
+
+def use_wal(db: sqlite3.Connection) -> None:
+    """If two connections switch a new file at the same moment, SQLite tells one of them "locked" without any waiting."""
+    end = time.monotonic() + 60
+    while True:
+        try:
+            db.execute("pragma journal_mode=wal")
+            return
+        except sqlite3.OperationalError as e:
+            if e.sqlite_errorcode != sqlite3.SQLITE_BUSY or time.monotonic() > end:
+                raise
+            time.sleep(0.01)
+
+
 class Catalog:
     def __init__(self, root: Path):
         self.root = Path(root)
+        self.guard = enter(self.root)
         self.store = self.root / "store"
         self.store.mkdir(parents=True, exist_ok=True)
         # isolation_level=None: we issue BEGIN ourselves, so nothing is committed behind our back.
         self.db = sqlite3.connect(self.root / "catalog.sqlite", isolation_level=None, timeout=60)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("pragma busy_timeout=60000")
-        self.db.execute("pragma journal_mode=wal")
-        self.db.execute("pragma synchronous=full")
-        if not self.db.execute("select 1 from sqlite_master where name='lesson'").fetchone():
-            self.db.executescript(SCHEMA)
+        try:
+            self.db.row_factory = sqlite3.Row
+            self.db.execute("pragma busy_timeout=60000")
+            use_wal(self.db)
+            self.db.execute("pragma synchronous=full")
+            self.db.executescript(SCHEMA)  # every time: this version may know a table that the one before did not have
+        except BaseException:
+            self.close()  # a file that is not readable must not stay open, or nobody could replace it
+            raise
 
     @contextmanager
     def write(self):
@@ -113,3 +159,4 @@ class Catalog:
 
     def close(self) -> None:
         self.db.close()
+        self.guard.close()

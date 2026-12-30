@@ -8,6 +8,7 @@
 import hashlib
 import json
 import sqlite3
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -56,7 +57,7 @@ def q(name: str) -> str:
 
 def recompute(root: Path, rows) -> list[str]:
     problems = []
-    con = duckdb.connect()
+    con = duckdb.connect(config={"temp_directory": tempfile.gettempdir()})
     con.execute("create schema raw; create schema published")
     models = {}
     for r in rows:

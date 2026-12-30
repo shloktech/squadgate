@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from . import contracts, store
 from .catalog import Catalog, now
-from .checks import first_failure, passed
+from .checks import VERSION as CHECKS, first_failure, passed
 from .config import checkpoint
 from .contracts import ContractError
 from .sandbox import JobFailed, run_job
@@ -77,7 +77,7 @@ def submit(cat: Catalog, squad: str, reason: str, parts: list[dict], change_id: 
         if cat.one("select 1 from release where change_id=?", change_id):
             raise ChangeClosed(f"change {change_id} is already published; start a new one")
         items = cat.head()[1] if base_release is None else (cat.release(base_release) if base_release else {})
-        db.execute("insert or ignore into change values (?,?,?,'open',?)", (change_id, squad, reason, now()))
+        db.execute("insert or ignore into change(id, squad, reason, status, at) values (?,?,?,'open',?)", (change_id, squad, reason, now()))
         for part in parts:
             seen = items.get(part["product"])
             text = {k: None if part.get(k) is None else contracts.normal(part[k]) for k in ("sql", "contract")}
@@ -92,7 +92,8 @@ def submit(cat: Catalog, squad: str, reason: str, parts: list[dict], change_id: 
                     raise ChangeClosed(f"your earlier {' and '.join(kept) or 'part'} for {part['product']} in this change started "
                                        "from another version; send both together in a new change")
                 text |= kept
-            db.execute("insert or replace into change_part values (?,?,?,?,?,?,?,?,?)",
+            db.execute("insert or replace into change_part(change_id, product, squad, sql, contract, artifact, retire, base_sql, "
+                       "base_contract) values (?,?,?,?,?,?,?,?,?)",
                        (change_id, part["product"], squad, text["sql"], text["contract"], text["artifact"],
                         int(part.get("retire", False)), *base))
     return change_id
@@ -277,7 +278,9 @@ def changed_by(cat, product: str, part) -> str:
 
 
 def key(reads: dict) -> str:
-    return json.dumps(reads, sort_keys=True)
+    """What a verdict is about: these files, looked at by this version of the checks. A corrected check has to look again
+    at everything it has let through before."""
+    return json.dumps({**reads, "checks": CHECKS}, sort_keys=True)
 
 
 def inputs(artifact) -> set[str]:
@@ -514,7 +517,7 @@ def measure_loss(cat, new: dict, old: dict) -> None:
         n = run_job({"op": "lost", "old": str(cat.path(before)), "new": str(cat.path(after)), "grain": grain})["keys"]
     except (store.Damaged, JobFailed):
         return  # unknown, so a human will be asked
-    cat.run("insert or replace into loss values (?,?,?)", before["id"], after["id"], n)
+    cat.run("insert or replace into loss(old, new, keys) values (?,?,?)", before["id"], after["id"], n)
 
 
 def recovered(cat, artifact) -> bool:
@@ -568,7 +571,7 @@ def build_all(cat, planned: dict, todo: list) -> list[tuple[str, str]]:
             return failure(product, planned[product]["owner"], "build" if e.kind == "error" else e.kind, e)
         store.verify(cat, sources)  # still the same bytes after we read them
         return (artifact_id, product, sql, recipe, json.dumps(used, sort_keys=True), out.name, store.seal(out),
-                built["rows"], None, 0, now(), None)
+                built["rows"], now())
 
     with ThreadPoolExecutor(PARALLEL_JOBS) as pool:
         rows = list(pool.map(work, jobs))
@@ -577,7 +580,7 @@ def build_all(cat, planned: dict, todo: list) -> list[tuple[str, str]]:
         raise Rejected(failed)
     for row in rows:
         # One row holds the artifact and its inputs, so an artifact can never exist without its lineage.
-        cat.run("insert into artifact values (?,?,?,?,?,?,?,?,?,?,?,?)", *row)
+        cat.run("insert into artifact(id, product, sql, recipe, inputs, path, sha256, rows, at) values (?,?,?,?,?,?,?,?,?)", *row)
         results.append((row[1], row[0]))
     return results
 
@@ -607,8 +610,8 @@ def verify_all(cat, planned: dict, deps: dict, products: list[str]) -> None:
     for job, result in zip(jobs, results):
         product, cid, owner = job["product"], job["entry"]["contract"], job["entry"]["owner"]
         ok = passed(result["checks"])
-        cat.run("insert or replace into verdict values (?,?,?,?,?)", cid, key(job["reads"]), int(ok),
-                json.dumps(result), now())
+        cat.run("insert or replace into verdict(contract_id, reads, passed, evidence, at) values (?,?,?,?,?)",
+                cid, key(job["reads"]), int(ok), json.dumps(result), now())
         if not ok:
             bad = first_failure(result["checks"])
             failures.append(failure(product, owner, bad["name"], bad["sample"] or "nothing was compared",

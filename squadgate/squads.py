@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from . import contracts, gate
 from .catalog import Catalog, now
-from .config import WAREHOUSE
+from .config import WAREHOUSE, end_with_parent
 
 MAX_DRAFTS = 4
 
@@ -232,14 +232,18 @@ class Squad:
         """A mistake becomes a lesson only once the corrected work has been proven and published."""
         for draft, failed in history:
             if draft.sql and draft.mistake:
-                self.cat.run("insert or ignore into lesson values (?,?,?,?,?,?)", draft.mistake, failed["check"],
-                             self.name, product, release, now())
+                self.cat.run("insert or ignore into lesson(mistake, check_name, squad, product, release_id, at) values (?,?,?,?,?,?)",
+                             draft.mistake, failed["check"], self.name, product, release, now())
 
     # --- a change of meaning that crosses squads ---------------------------------------------------------------
 
     def redefine(self, task, spec) -> tuple[str, str]:
         """Change a shared definition. Alone it would break everyone downstream, so ask them to join the change."""
-        product, change, state = task["product"], f"redefine-{task['id']}", self.state("answer")
+        product, change = task["product"], f"redefine-{task['id']}"
+        asked = self.cat.all("select recipient, body from message where change_id=? and kind='approval'", change)
+        if any(gate.approved(self.cat, json.loads(m["body"])["subject"], m["recipient"], granted=0) for m in asked):
+            self.cat.run("update message set done=1 where change_id=? and done=0", change)  # one no is enough
+        state = self.state("answer")
         waiting = "waiting", state
         if self.cat.one("select 1 from message where change_id=? and done=0", change):
             return waiting
@@ -415,8 +419,10 @@ def add_task(cat: Catalog, squad: str, kind: str, product: str, spec: dict | Non
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     root, squad_name, *flags = sys.argv[1:]
+    if "--child" in flags:
+        end_with_parent()
     agent = None
     if "--llm" in flags:
         from .llm import ClaudeModeler
         agent = ClaudeModeler()
-    Squad(Catalog(root), squad_name, agent).run()
+    Squad(Catalog(root), squad_name, agent).run(1800 if "--patient" in flags else 300)  # people take longer to answer

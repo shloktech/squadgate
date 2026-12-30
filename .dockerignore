@@ -1,0 +1,11 @@
+# Nothing gets into an image unless it is named here.
+*
+!requirements.txt
+!requirements-dev.txt
+!pyproject.toml
+!run.py
+!deploy/*.py
+!squadgate
+!warehouse
+!tests
+**/__pycache__

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>squadgate</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f766e'/%3E%3Cpath d='M4 12V6a4 4 0 0 1 8 0v6M8 12V7' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <aside class="side">
+    <a class="brand" href="#/demo">squadgate</a>
+    <nav id="nav" aria-label="Pages"></nav>
+    <a class="docs" href="/docs" target="_blank" rel="noopener">API reference (Swagger)</a>
+    <p id="about" class="about" hidden></p>
+  </aside>
+  <div class="work">
+    <header class="strip"><div id="strip" aria-live="polite"></div><a id="call" class="call" href="#/calls"></a></header>
+    <main id="page" tabindex="-1"></main>
+  </div>
+  <noscript>This page needs JavaScript. The API works without it: see /docs.</noscript>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
