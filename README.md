@@ -4,6 +4,14 @@ Several agent squads work on one warehouse at the same time. This system lets th
 
 **Agents propose, plain code decides, and readers only ever see a proven release.**
 
+## Demo
+
+[![Short preview: four squads build reports, the gate refuses a wrong one, and a person approves a change that reaches every report in one release](docs/demo.gif)](docs/demo.mp4)
+
+**[Watch the full demo](docs/demo.mp4)** (9 and a half minutes, with sound; the preview above is silent). It explains from the beginning what squadgate is, then shows every part in the running application. The data is invented, and waiting times are shortened.
+
+## Run it
+
 ```
 python run.py
 ```
@@ -95,6 +103,7 @@ The warehouse stays in `var/demo` after the run. These commands use the same gat
 | `pipeline.py`, `deploy/` | CI/CD: the pipeline, and how the image and the container are made |
 | `docs/design-note.pdf` | The design note |
 | `docs/ci-cd.md` | The pipeline and the deployed application |
+| `docs/demo.mp4`, `docs/demo.gif` | The demo video, and its short preview for this page |
 | `docs/beginners-guide.pdf` | The whole project explained from the beginning, for somebody who has never seen it |
 
 ## Tests

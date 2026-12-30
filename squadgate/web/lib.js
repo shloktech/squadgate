@@ -239,7 +239,7 @@ export function outcome(o, title, settled) {
 // --- jobs --------------------------------------------------------------------------------------------------------
 
 const SQUADS = ["core", "finance", "growth", "supply"];
-const tone = t => /rejected|refus|PARKED|objects/.test(t) ? "b" : /published|approves/.test(t) ? "g" : /asked|needs|joins|skips|stopped/.test(t) ? "w" : "";
+const tone = t => /: (refactor )?published /.test(t) ? "g" : /rejected|refus|PARKED|objects/.test(t) ? "b" : /published|approves/.test(t) ? "g" : /asked|needs|joins|skips|stopped/.test(t) ? "w" : "";
 
 /** Follows a job until it ends. With lanes, each squad gets a column of its own. */
 export function jobView(job, { lanes = false, done } = {}) {
