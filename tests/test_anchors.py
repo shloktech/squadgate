@@ -1,4 +1,5 @@
 """Outside evidence: published TPC-H queries, run on raw by DuckDB's tpch extension, must match our shared models."""
+
 import duckdb
 import pytest
 
@@ -22,7 +23,13 @@ PICK = {1: [0, 1, 2, 3, 4, 5, 9], 10: [0, 2]}
 @pytest.mark.parametrize("q", MODELS)
 def test_shared_models_reproduce_published_queries(lab, source, q):
     from squadgate.reader import Snapshot
+
     con = duckdb.connect()
     con.execute(f"load tpch; attach '{source.as_posix()}' as src (read_only); use src")
-    official = [tuple(r[i] for i in PICK.get(q, range(len(r)))) for r in con.execute(f"pragma tpch({q})").fetchall()]
-    assert official and sorted(map(str, Snapshot(lab.cat).query(MODELS[q])[1])) == sorted(map(str, official))
+    official = [
+        tuple(r[i] for i in PICK.get(q, range(len(r))))
+        for r in con.execute(f"pragma tpch({q})").fetchall()
+    ]
+    assert official and sorted(
+        map(str, Snapshot(lab.cat).query(MODELS[q])[1])
+    ) == sorted(map(str, official))
