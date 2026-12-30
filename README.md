@@ -121,3 +121,19 @@ It needs Python and Docker, runs on your computer only and uses no cloud service
 | One container on one computer | One command sets it up | A new version means a break of a second or two |
 
 [docs/design-note.pdf](docs/design-note.pdf) gives the reasons in full, and says what would change for many computers or much more data.
+
+## Future improvements
+
+None of this is built yet. The most useful ones come first.
+
+| Improvement | What it would do | Why |
+|---|---|---|
+| **1. Blue-green deployment** | Start the new version next to the old one, check it, and only then send people to it. The old one finishes what it is doing and stays ready for a quick way back | No downtime. Today a new version means a break of a second or two, and a job that is running at that moment ends |
+| **2. Login and authorization for the API** | Every caller proves who they are. A squad can change only its own products, only a steward can approve, and only an administrator can erase the warehouse or run the attacks of the demo | Today a squad's name is taken on trust. This has to come before anybody else on the network can use it |
+| **3. Alerts and monitoring** | Tell the steward when an approval is waiting, run the independent audit on a schedule, and report failures | Today somebody has to open the page to find out |
+| **4. Backup and restore** | Copy the catalog and the files regularly, and test that they can be restored | All data is in one Docker volume on one computer |
+| **5. Real AI agents** | Run the squads with Claude against the real service, and measure how often drafts are refused, and what they cost | The agents are scripted today. The gate stays the same, whoever writes the SQL |
+| **6. Clean-up of old versions** | Delete versions after a set time, but never one that a kept release still needs | Today they are never deleted automatically, so the disk slowly fills up |
+| **7. Only calculate what has changed** | Build and check the changed part of the data instead of everything | Needed for much more data, or for new data every hour |
+| **8. More than one computer** | Move the catalog to PostgreSQL and the files to shared storage | More users, and no single computer that everything depends on |
+| **9. Cloud deployment** | Run the same Docker image in the cloud, and let the pipeline deploy it there. Azure: Container Apps or AKS, Azure Database for PostgreSQL and Blob Storage. Google Cloud: Cloud Run or GKE, Cloud SQL and Cloud Storage. AWS: ECS or EKS, RDS and S3 | People can use it from anywhere, and it can grow with the number of users. Needs the login (2) and the shared database and storage (8) first |
